@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: cobrancas_test
+          POSTGRES_USER: cobrancas
+          POSTGRES_PASSWORD: cobrancas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cobrancas"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, intl
+          coverage: none
+
+      - name: Instalar dependências
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist
+          php artisan key:generate
+
+      - name: Padrão de código (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Testes (Pest)
+        run: vendor/bin/pest
+        env:
+          DB_HOST: 127.0.0.1
